@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NimbusOps — AWS Infrastructure Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ── RESET ──────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+
+/* ── TOKENS ─────────────────────────────────────────────── */
+:root{
+  --white:#ffffff;
+  --gray-50:#f8f9fa;
+  --gray-100:#f1f3f5;
+  --gray-200:#e9ecef;
+  --gray-300:#dee2e6;
+  --gray-400:#ced4da;
+  --gray-500:#adb5bd;
+  --gray-600:#6c757d;
+  --gray-700:#495057;
+  --gray-800:#343a40;
+  --gray-900:#212529;
+
+  --blue-50:#eff6ff;
+  --blue-100:#dbeafe;
+  --blue-200:#bfdbfe;
+  --blue-500:#3b82f6;
+  --blue-600:#2563eb;
+  --blue-700:#1d4ed8;
+
+  --emerald-50:#ecfdf5;
+  --emerald-100:#d1fae5;
+  --emerald-500:#10b981;
+  --emerald-600:#059669;
+
+  --amber-50:#fffbeb;
+  --amber-100:#fef3c7;
+  --amber-500:#f59e0b;
+  --amber-600:#d97706;
+
+  --red-50:#fef2f2;
+  --red-100:#fee2e2;
+  --red-500:#ef4444;
+  --red-600:#dc2626;
+
+  --violet-50:#f5f3ff;
+  --violet-500:#8b5cf6;
+
+  --surface:#ffffff;
+  --surface-raised:#ffffff;
+  --surface-overlay:#f8f9fa;
+  --border:#e9ecef;
+  --border-strong:#dee2e6;
+  --text-primary:#1a1d23;
+  --text-secondary:#5a6070;
+  --text-tertiary:#9ba3af;
+  --text-inverse:#ffffff;
+
+  --font-sans:'DM Sans',system-ui,sans-serif;
+  --font-mono:'DM Mono',monospace;
+
+  --radius-sm:6px;
+  --radius-md:10px;
+  --radius-lg:14px;
+  --radius-xl:20px;
+
+  --shadow-xs:0 1px 2px rgba(0,0,0,0.04);
+  --shadow-sm:0 1px 4px rgba(0,0,0,0.06),0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:0 4px 12px rgba(0,0,0,0.07),0 2px 4px rgba(0,0,0,0.04);
+  --shadow-lg:0 12px 32px rgba(0,0,0,0.09),0 4px 8px rgba(0,0,0,0.05);
+
+  --sidebar-w:232px;
+  --topbar-h:56px;
+}
+
+/* ── BASE ────────────────────────────────────────────────── */
+body{
+  font-family:var(--font-sans);
+  font-size:14px;
+  line-height:1.5;
+  color:var(--text-primary);
+  background:var(--gray-50);
+  min-height:100vh;
+}
+
+/* ── LAYOUT ──────────────────────────────────────────────── */
+.app{display:flex;height:100vh;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{
+  width:var(--sidebar-w);
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  flex-shrink:0;
+  z-index:10;
+  overflow:hidden;
+}
+.sidebar-logo{
+  display:flex;align-items:center;gap:10px;
+  padding:0 18px;
+  height:var(--topbar-h);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.logo-mark{
+  width:32px;height:32px;border-radius:9px;
+  background:linear-gradient(135deg,#1d4ed8,#2563eb);
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.logo-mark svg{width:18px;height:18px;fill:white}
+.logo-text{font-size:15px;font-weight:600;letter-spacing:-0.3px;color:var(--text-primary)}
+.logo-text span{color:var(--blue-600)}
+
+.sidebar-section-label{
+  font-size:10px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;
+  color:var(--text-tertiary);padding:20px 18px 6px;
+}
+.nav-item{
+  display:flex;align-items:center;gap:9px;
+  padding:8px 14px;margin:1px 8px;border-radius:var(--radius-md);
+  cursor:pointer;transition:all 0.12s;color:var(--text-secondary);
+  font-size:13.5px;font-weight:400;border:none;background:none;width:calc(100% - 16px);text-align:left;
+}
+.nav-item:hover{background:var(--gray-100);color:var(--text-primary)}
+.nav-item.active{
+  background:var(--blue-50);color:var(--blue-700);font-weight:500;
+}
+.nav-icon{width:16px;height:16px;flex-shrink:0;opacity:0.7}
+.nav-item.active .nav-icon{opacity:1}
+.nav-badge{
+  margin-left:auto;background:var(--red-500);color:white;
+  font-size:10px;font-weight:600;padding:1px 6px;border-radius:20px;min-width:18px;text-align:center;
+}
+
+.sidebar-footer{
+  margin-top:auto;padding:12px 8px;border-top:1px solid var(--border);
+}
+.region-selector{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 10px;border-radius:var(--radius-md);
+  background:var(--gray-50);border:1px solid var(--border);
+  cursor:pointer;font-size:12px;color:var(--text-secondary);
+}
+.region-dot{width:7px;height:7px;border-radius:50%;background:var(--emerald-500);flex-shrink:0}
+.region-selector span{flex:1}
+.region-selector svg{width:12px;height:12px;color:var(--text-tertiary)}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* TOPBAR */
+.topbar{
+  height:var(--topbar-h);
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;
+  padding:0 24px;
+  flex-shrink:0;
+}
+.page-title{font-size:15px;font-weight:600;letter-spacing:-0.2px}
+.page-subtitle{font-size:12px;color:var(--text-tertiary);margin-left:2px}
+.topbar-spacer{flex:1}
+.live-badge{
+  display:flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:20px;
+  background:var(--emerald-50);
+  border:1px solid var(--emerald-100);
+  font-size:11.5px;font-weight:500;color:var(--emerald-600);
+}
+.live-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--emerald-500);
+  animation:pulse-dot 2s ease-in-out infinite;
+}
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.6;transform:scale(0.85)}}
+
+.topbar-btn{
+  display:flex;align-items:center;gap:6px;padding:6px 12px;
+  border:1px solid var(--border);border-radius:var(--radius-md);
+  background:white;cursor:pointer;font-size:12.5px;font-weight:500;
+  color:var(--text-secondary);font-family:var(--font-sans);
+  transition:all 0.12s;
+}
+.topbar-btn:hover{background:var(--gray-50);border-color:var(--border-strong);color:var(--text-primary)}
+.topbar-btn svg{width:14px;height:14px}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:24px}
+
+/* ── KPI CARDS ───────────────────────────────────────────── */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+
+.kpi-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:18px 20px;
+  box-shadow:var(--shadow-xs);position:relative;overflow:hidden;
+  transition:box-shadow 0.15s,transform 0.15s;cursor:default;
+}
+.kpi-card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.kpi-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+}
+.kpi-card.blue::before{background:var(--blue-600)}
+.kpi-card.green::before{background:var(--emerald-500)}
+.kpi-card.amber::before{background:var(--amber-500)}
+.kpi-card.red::before{background:var(--red-500)}
+
+.kpi-label{font-size:11.5px;font-weight:500;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:10px}
+.kpi-value{font-size:30px;font-weight:600;letter-spacing:-1.5px;line-height:1;color:var(--text-primary);margin-bottom:8px}
+.kpi-meta{font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:5px}
+.kpi-trend{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px}
+.kpi-trend.up{color:var(--emerald-600);background:var(--emerald-50)}
+.kpi-trend.down{color:var(--red-600);background:var(--red-50)}
+.kpi-icon{
+  position:absolute;top:18px;right:18px;
+  width:36px;height:36px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+}
+.kpi-card.blue .kpi-icon{background:var(--blue-50)}
+.kpi-card.green .kpi-icon{background:var(--emerald-50)}
+.kpi-card.amber .kpi-icon{background:var(--amber-50)}
+.kpi-card.red .kpi-icon{background:var(--red-50)}
+.kpi-icon svg{width:18px;height:18px}
+.kpi-card.blue .kpi-icon svg{color:var(--blue-600)}
+.kpi-card.green .kpi-icon svg{color:var(--emerald-500)}
+.kpi-card.amber .kpi-icon svg{color:var(--amber-500)}
+.kpi-card.red .kpi-icon svg{color:var(--red-500)}
+
+/* ── SECTIONS ────────────────────────────────────────────── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+
+.panel{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);box-shadow:var(--shadow-xs);overflow:hidden;
+}
+.panel-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;border-bottom:1px solid var(--border);
+}
+.panel-title{font-size:13.5px;font-weight:600;letter-spacing:-0.1px}
+.panel-subtitle{font-size:12px;color:var(--text-tertiary);margin-top:1px}
+.panel-actions{display:flex;align-items:center;gap:8px}
+
+.btn-ghost{
+  display:flex;align-items:center;gap:5px;padding:5px 10px;
+  border:none;border-radius:var(--radius-sm);background:none;
+  cursor:pointer;font-size:12px;font-weight:500;color:var(--text-secondary);
+  font-family:var(--font-sans);transition:all 0.1s;
+}
+.btn-ghost:hover{background:var(--gray-100);color:var(--text-primary)}
+.btn-ghost svg{width:13px;height:13px}
+
+/* ── MINI CHART ──────────────────────────────────────────── */
+.chart-area{padding:16px 20px 20px}
+.chart-canvas{width:100%;height:160px;position:relative}
+.chart-labels{display:flex;justify-content:space-between;margin-top:8px}
+.chart-label{font-size:10.5px;color:var(--text-tertiary)}
+
+/* ── RESOURCE TABLE ──────────────────────────────────────── */
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse}
+thead th{
+  padding:8px 20px;text-align:left;
+  font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;
+  color:var(--text-tertiary);background:var(--gray-50);
+  border-bottom:1px solid var(--border);white-space:nowrap;
+}
+tbody tr{border-bottom:1px solid var(--border);transition:background 0.1s;cursor:pointer}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--gray-50)}
+tbody td{padding:12px 20px;font-size:13px;vertical-align:middle}
+
+.status-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:500;
+}
+.status-badge.running{background:var(--emerald-50);color:var(--emerald-600);border:1px solid var(--emerald-100)}
+.status-badge.stopped{background:var(--gray-100);color:var(--gray-600);border:1px solid var(--gray-200)}
+.status-badge.warning{background:var(--amber-50);color:var(--amber-600);border:1px solid var(--amber-100)}
+.status-badge.error{background:var(--red-50);color:var(--red-600);border:1px solid var(--red-100)}
+.status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.status-badge.running .status-dot{background:var(--emerald-500)}
+.status-badge.stopped .status-dot{background:var(--gray-400)}
+.status-badge.warning .status-dot{background:var(--amber-500)}
+.status-badge.error .status-dot{background:var(--red-500)}
+
+.resource-name{font-weight:500;color:var(--text-primary)}
+.resource-id{font-size:11px;color:var(--text-tertiary);font-family:var(--font-mono);margin-top:1px}
+
+.cpu-bar-wrap{width:100%;max-width:80px}
+.cpu-bar-bg{height:4px;background:var(--gray-200);border-radius:2px;overflow:hidden}
+.cpu-bar-fill{height:100%;border-radius:2px;transition:width 0.6s ease}
+.cpu-bar-fill.low{background:var(--emerald-500)}
+.cpu-bar-fill.mid{background:var(--amber-500)}
+.cpu-bar-fill.high{background:var(--red-500)}
+.cpu-val{font-size:12px;font-weight:500;font-family:var(--font-mono);margin-top:3px}
+
+.type-pill{
+  display:inline-block;padding:2px 8px;border-radius:4px;
+  background:var(--blue-50);color:var(--blue-700);
+  font-size:11px;font-weight:500;font-family:var(--font-mono);
+}
+
+/* ── ALERT LIST ──────────────────────────────────────────── */
+.alert-list{display:flex;flex-direction:column}
+.alert-item{
+  display:flex;align-items:flex-start;gap:12px;
+  padding:14px 20px;border-bottom:1px solid var(--border);
+  transition:background 0.1s;cursor:pointer;
+}
+.alert-item:last-child{border-bottom:none}
+.alert-item:hover{background:var(--gray-50)}
+.alert-sev-icon{
+  width:28px;height:28px;border-radius:7px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;margin-top:1px;
+}
+.alert-sev-icon.critical{background:var(--red-50)}
+.alert-sev-icon.high{background:var(--amber-50)}
+.alert-sev-icon.medium{background:var(--blue-50)}
+.alert-sev-icon svg{width:14px;height:14px}
+.alert-sev-icon.critical svg{color:var(--red-500)}
+.alert-sev-icon.high svg{color:var(--amber-500)}
+.alert-sev-icon.medium svg{color:var(--blue-600)}
+.alert-body{flex:1;min-width:0}
+.alert-title{font-size:13px;font-weight:500;color:var(--text-primary);margin-bottom:2px}
+.alert-meta{font-size:11.5px;color:var(--text-tertiary)}
+.alert-time{font-size:11px;color:var(--text-tertiary);margin-left:auto;white-space:nowrap;padding-top:2px}
+
+/* ── REGION MAP ──────────────────────────────────────────── */
+.region-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 20px}
+.region-card{
+  border:1px solid var(--border);border-radius:var(--radius-md);
+  padding:12px 14px;transition:all 0.12s;cursor:pointer;
+}
+.region-card:hover{border-color:var(--blue-200);background:var(--blue-50)}
+.region-card.active{border-color:var(--blue-300);background:var(--blue-50)}
+.region-name{font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--text-primary);margin-bottom:6px}
+.region-stats{display:flex;gap:12px}
+.region-stat{font-size:11px;color:var(--text-secondary)}
+.region-stat strong{font-weight:600;color:var(--text-primary)}
+
+/* ── SPARKLINE (SVG inline) ──────────────────────────────── */
+.sparkline-row{display:flex;align-items:center;gap:10px;padding:9px 20px;border-bottom:1px solid var(--border)}
+.sparkline-row:last-child{border-bottom:none}
+.spark-name{font-size:12.5px;font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spark-chart{flex-shrink:0}
+.spark-val{font-size:12px;font-weight:600;font-family:var(--font-mono);width:40px;text-align:right}
+
+/* ── LOADING / EMPTY ─────────────────────────────────────── */
+.skeleton{
+  background:linear-gradient(90deg,var(--gray-100) 25%,var(--gray-50) 50%,var(--gray-100) 75%);
+  background-size:200% 100%;
+  animation:shimmer 1.4s ease-in-out infinite;
+  border-radius:4px;
+}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+.empty-state{
+  padding:40px 20px;text-align:center;
+  color:var(--text-tertiary);font-size:13px;
+}
+.empty-state svg{width:36px;height:36px;margin:0 auto 12px;display:block;opacity:0.3}
+
+/* ── TAG ─────────────────────────────────────────────────── */
+.tag{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 7px;border-radius:4px;font-size:11px;font-weight:500;
+  background:var(--gray-100);color:var(--gray-700);
+}
+
+/* ── DETAIL DRAWER ───────────────────────────────────────── */
+.drawer-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.15);z-index:100;
+  opacity:0;pointer-events:none;transition:opacity 0.2s;backdrop-filter:blur(2px);
+}
+.drawer-overlay.open{opacity:1;pointer-events:auto}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;width:480px;
+  background:var(--surface);border-left:1px solid var(--border);
+  box-shadow:var(--shadow-lg);z-index:101;
+  transform:translateX(100%);transition:transform 0.25s cubic-bezier(0.32,0.72,0,1);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+.drawer.open{transform:translateX(0)}
+.drawer-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 22px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.drawer-title{font-size:15px;font-weight:600}
+.drawer-close{
+  width:30px;height:30px;border-radius:var(--radius-md);border:none;background:var(--gray-100);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:background 0.1s;
+}
+.drawer-close:hover{background:var(--gray-200)}
+.drawer-close svg{width:15px;height:15px;color:var(--text-secondary)}
+.drawer-body{flex:1;overflow-y:auto;padding:20px 22px;display:flex;flex-direction:column;gap:20px}
+.drawer-section-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-tertiary);margin-bottom:10px}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.detail-item{background:var(--gray-50);border:1px solid var(--border);border-radius:var(--radius-md);padding:11px 14px}
+.detail-item-label{font-size:11px;color:var(--text-tertiary);margin-bottom:3px}
+.detail-item-value{font-size:13px;font-weight:500;font-family:var(--font-mono);color:var(--text-primary);word-break:break-all}
+.big-chart-wrap{height:120px;width:100%;position:relative}
+
+/* ── NOTIFICATION TOAST ──────────────────────────────────── */
+.toast-container{position:fixed;bottom:24px;right:24px;z-index:200;display:flex;flex-direction:column-reverse;gap:8px;pointer-events:none}
+.toast{
+  background:var(--gray-900);color:white;
+  padding:11px 16px;border-radius:var(--radius-md);
+  font-size:13px;font-weight:400;max-width:340px;
+  box-shadow:var(--shadow-lg);
+  display:flex;align-items:center;gap:10px;
+  pointer-events:auto;
+  animation:toast-in 0.28s cubic-bezier(0.32,0.72,0,1) forwards;
+}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.toast-icon{width:16px;height:16px;flex-shrink:0}
+.toast.success .toast-icon{color:var(--emerald-500)}
+.toast.warning .toast-icon{color:var(--amber-500)}
+.toast.error .toast-icon{color:var(--red-500)}
+
+/* ── SCROLLBAR ───────────────────────────────────────────── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--gray-300);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--gray-400)}
+
+/* ── ANIMATIONS ──────────────────────────────────────────── */
+.fade-in{animation:fadeIn 0.3s ease forwards}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+@media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.grid-3{grid-template-columns:1fr}.grid-2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ── SIDEBAR ───────────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 20 20"><path d="M10 2L3 7v6l7 5 7-5V7L10 2zm0 2.5L15 8v4l-5 3.5L5 12V8l5-3.5z"/></svg>
+      </div>
+      <span class="logo-text">Nimbus<span>Ops</span></span>
+    </div>
+
+    <div class="sidebar-section-label">Overview</div>
+    <button class="nav-item active" onclick="showPage('dashboard')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-item" onclick="showPage('alerts')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a.75.75 0 01.75.75v.75a4.5 4.5 0 013.75 4.5v2.25l.75 1.5H2.75l.75-1.5V7A4.5 4.5 0 017.25 2.5V1.75A.75.75 0 018 1zm0 13.5a1.5 1.5 0 001.5-1.5h-3A1.5 1.5 0 008 14.5z"/></svg>
+      Alerts
+      <span class="nav-badge" id="alert-badge">3</span>
+    </button>
+
+    <div class="sidebar-section-label">Resources</div>
+    <button class="nav-item" onclick="showPage('ec2')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M2 3.5A1.5 1.5 0 013.5 2h9A1.5 1.5 0 0114 3.5v5A1.5 1.5 0 0112.5 10h-9A1.5 1.5 0 012 8.5v-5zM3.5 12a.5.5 0 000 1h9a.5.5 0 000-1h-9zm0 2a.5.5 0 000 1h9a.5.5 0 000-1h-9z"/></svg>
+      EC2 Instances
+    </button>
+    <button class="nav-item" onclick="showPage('rds')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><ellipse cx="8" cy="4" rx="6" ry="2"/><path d="M2 4v3c0 1.1 2.686 2 6 2s6-.9 6-2V4M2 7v3c0 1.1 2.686 2 6 2s6-.9 6-2V7"/></svg>
+      RDS Databases
+    </button>
+    <button class="nav-item" onclick="showPage('lambda')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M6 2L2 14h3l1.5-4h3L11 14h3L10 2H6zm.8 2.5h2.4l.9 3H5.9l.9-3z"/></svg>
+      Lambda Functions
+    </button>
+    <button class="nav-item" onclick="showPage('ecs')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L1.5 4.5v7L8 15l6.5-3.5v-7L8 1zm0 2.2l4.5 2.4v4.8L8 12.8 3.5 10.4V5.6L8 3.2z"/></svg>
+      ECS Clusters
+    </button>
+    <button class="nav-item" onclick="showPage('s3')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1V3a1 1 0 00-1-1H3zm5 2l4 2-4 2-4-2 4-2zm4 3v5l-4 2-4-2V7l4 2 4-2z"/></svg>
+      S3 Buckets
+    </button>
+
+    <div class="sidebar-section-label">Observability</div>
+    <button class="nav-item" onclick="showPage('metrics')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M1 12l3-4 3 2 3-6 3 5H1z" fill-rule="evenodd"/></svg>
+      Metrics
+    </button>
+
+    <div class="sidebar-footer">
+      <div class="region-selector">
+        <div class="region-dot"></div>
+        <span id="active-region">us-east-1</span>
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5l3 3 3-3"/></svg>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ─────────────────────────────────────────────────── -->
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="page-title" id="page-title">Dashboard</div>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        Live — refreshing in <span id="refresh-countdown">60</span>s
+      </div>
+      <button class="topbar-btn" onclick="refreshData()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8a6 6 0 016-6 6 6 0 014.24 1.76M14 8a6 6 0 01-6 6 6 6 0 01-4.24-1.76M2 2v4h4M14 14v-4h-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Refresh
+      </button>
+    </header>
+
+    <div class="content" id="content-area">
+      <!-- injected by JS -->
+    </div>
+  </main>
+</div>
+
+<!-- ── DETAIL DRAWER ─────────────────────────────────────── -->
+<div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-header">
+    <div class="drawer-title" id="drawer-title">Instance Details</div>
+    <button class="drawer-close" onclick="closeDrawer()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+</div>
+
+<!-- ── TOAST CONTAINER ────────────────────────────────────── -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  MOCK DATA ENGINE  (simulates live AWS data)
+// ═══════════════════════════════════════════════════════════
+const REGIONS = ['us-east-1','us-west-2','eu-west-1','ap-southeast-1'];
+const INSTANCE_TYPES = ['t3.micro','t3.small','t3.medium','m5.large','m5.xlarge','c5.2xlarge','r5.large'];
+const AZS = {'us-east-1':['a','b','c'],'us-west-2':['a','b','c'],'eu-west-1':['a','b'],'ap-southeast-1':['a','b']};
+const NAMES = ['web-prod-01','web-prod-02','api-gateway','worker-01','worker-02',
+               'batch-runner','cache-proxy','ml-inference','bastion','nat-instance',
+               'kafka-broker-1','kafka-broker-2','redis-proxy','search-01','admin-app'];
+
+function rnd(min,max){return Math.random()*(max-min)+min}
+function rndInt(min,max){return Math.floor(rnd(min,max+1))}
+
+// Generate stable but slowly-drifting mock instances
+const SEED_INSTANCES = NAMES.map((name,i)=>({
+  id:`i-${Math.random().toString(36).slice(2,12)}`,
+  name,
+  type:INSTANCE_TYPES[i%INSTANCE_TYPES.length],
+  region:REGIONS[i%REGIONS.length],
+  az:`${REGIONS[i%REGIONS.length]}${['a','b','c'][i%3]}`,
+  privateIp:`10.${rndInt(0,9)}.${rndInt(0,9)}.${rndInt(10,250)}`,
+  status:i===5?'stopped':i===7?'warning':i===11?'error':'running',
+  baseCpu:rnd(5,70),
+  vpcId:`vpc-${Math.random().toString(36).slice(2,10)}`,
+  launchTime:new Date(Date.now()-rnd(1e7,1e9)).toISOString(),
+}));
+
+const SEED_ALERTS = [
+  {id:'a1',sev:'critical',title:'High CPU — api-gateway',msg:'CPU utilization at 96.3% (threshold: 85%)',resource:'i-api-gw',time:3,status:'active'},
+  {id:'a2',sev:'high',title:'Memory pressure — worker-01',msg:'Available memory below 512 MB',resource:'i-wrkr01',time:8,status:'active'},
+  {id:'a3',sev:'high',title:'NetworkOut spike — web-prod-01',msg:'Network egress at 850 Mbps (3x baseline)',resource:'i-web01',time:14,status:'active'},
+  {id:'a4',sev:'medium',title:'Elevated error rate — ml-inference',msg:'Lambda error rate 7.2% (5-min window)',resource:'fn-ml-inf',time:22,status:'acknowledged'},
+  {id:'a5',sev:'medium',title:'Low free storage — rds-prod-01',msg:'Free storage 3.2 GB remaining',resource:'db-prod01',time:45,status:'acknowledged'},
+  {id:'a6',sev:'high',title:'ECS task restart loop',msg:'Task search-01 restarted 6 times in 10 min',resource:'ecs-search',time:60,status:'resolved'},
+];
+
+const LAMBDA_FUNCS = [
+  {name:'auth-validator',runtime:'java21',mem:512,inv:12450,err:0.2,dur:38},
+  {name:'order-processor',runtime:'java21',mem:1024,inv:4230,err:1.1,dur:145},
+  {name:'notification-dispatch',runtime:'nodejs20',mem:256,inv:28900,err:0.1,dur:12},
+  {name:'ml-inference',runtime:'python3.12',mem:2048,inv:890,err:7.2,dur:820},
+  {name:'image-resize',runtime:'nodejs20',mem:512,inv:5670,err:0.3,dur:94},
+  {name:'report-generator',runtime:'java21',mem:1024,inv:340,err:0.0,dur:1240},
+];
+
+const RDS_INSTANCES = [
+  {id:'db-prod01',name:'prod-postgres-main',engine:'PostgreSQL 16',class:'db.r6g.2xlarge',multiAz:true,cpu:42,conns:187,free:18.4,status:'running'},
+  {id:'db-prod02',name:'prod-mysql-legacy',engine:'MySQL 8.0',class:'db.m6g.large',multiAz:true,cpu:28,conns:93,free:3.2,status:'warning'},
+  {id:'db-dev01',name:'dev-postgres-01',engine:'PostgreSQL 16',class:'db.t3.medium',multiAz:false,cpu:12,conns:24,free:32.0,status:'running'},
+  {id:'db-analytics',name:'analytics-aurora',engine:'Aurora PostgreSQL',class:'db.r6g.4xlarge',multiAz:true,cpu:65,conns:412,free:125.0,status:'running'},
+];
+
+// Live data state
+let state = {
+  instances: SEED_INSTANCES.map(i=>({...i,cpu:Math.round(i.baseCpu+rnd(-5,5))})),
+  alerts: [...SEED_ALERTS],
+  lambdas: LAMBDA_FUNCS,
+  rdbs: RDS_INSTANCES,
+  history: {},  // instanceId -> [{t,v}]
+  currentPage: 'dashboard',
+  countdown: 60,
+};
+
+// Initialize sparkline history
+SEED_INSTANCES.forEach(inst=>{
+  state.history[inst.id] = Array.from({length:24},(_,i)=>({
+    t:i,v:Math.round(inst.baseCpu+rnd(-15,15))
+  }));
+});
+
+// ═══════════════════════════════════════════════════════════
+//  ROUTER
+// ═══════════════════════════════════════════════════════════
+function showPage(page){
+  state.currentPage=page;
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
+  event?.currentTarget?.classList.add('active');
+  const titles={dashboard:'Dashboard',alerts:'Alerts',ec2:'EC2 Instances',rds:'RDS Databases',lambda:'Lambda Functions',ecs:'ECS Clusters',s3:'S3 Buckets',metrics:'CloudWatch Metrics'};
+  document.getElementById('page-title').textContent=titles[page]||page;
+  renderPage(page);
+}
+
+function renderPage(page){
+  const el=document.getElementById('content-area');
+  el.className='content fade-in';
+  const renders={dashboard:renderDashboard,ec2:renderEc2,alerts:renderAlerts,rds:renderRds,lambda:renderLambda};
+  el.innerHTML=(renders[page]||renderPlaceholder)()||'';
+  bindTableClicks();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PAGE: DASHBOARD
+// ═══════════════════════════════════════════════════════════
+function renderDashboard(){
+  const running=state.instances.filter(i=>i.status==='running').length;
+  const total=state.instances.length;
+  const avgCpu=Math.round(state.instances.reduce((s,i)=>s+i.cpu,0)/total);
+  const activeAlerts=state.alerts.filter(a=>a.status==='active').length;
+
+  return `
+  <div class="kpi-grid">
+    ${kpi('Total Instances',total,'blue',
+      svgServer(),'<span class="kpi-trend up">▲ 2 this week</span>')}
+    ${kpi('Running',running,'green',
+      svgCheck(),`<span style="color:var(--text-tertiary)">${total-running} stopped</span>`)}
+    ${kpi('Avg CPU',avgCpu+'%','amber',
+      svgCpu(),'<span class="kpi-trend up">+4% from 1h ago</span>')}
+    ${kpi('Active Alerts',activeAlerts,'red',
+      svgBell(),`<span style="color:var(--text-tertiary)">${state.alerts.filter(a=>a.status==='acknowledged').length} acknowledged</span>`)}
+  </div>
+
+  <div class="grid-3">
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">CPU Utilization — Top Instances</div>
+          <div class="panel-subtitle">Live · last 24 data points</div>
+        </div>
+        <div class="panel-actions">
+          <button class="btn-ghost">${svgExpand()} Expand</button>
+        </div>
+      </div>
+      <div>
+        ${state.instances.slice(0,6).map(i=>`
+        <div class="sparkline-row" onclick="openDrawer('${i.id}')" style="cursor:pointer">
+          <div class="status-dot" style="width:7px;height:7px;border-radius:50%;flex-shrink:0;background:${statusColor(i.status)}"></div>
+          <div class="spark-name">${i.name}</div>
+          <div class="spark-chart">${renderSparkline(state.history[i.id],i.cpu)}</div>
+          <div class="spark-val" style="color:${cpuColor(i.cpu)}">${i.cpu}%</div>
+        </div>`).join('')}
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Active Alerts</div>
+        </div>
+        <div class="alert-list">
+          ${state.alerts.filter(a=>a.status==='active').slice(0,3).map(a=>`
+          <div class="alert-item">
+            <div class="alert-sev-icon ${a.sev}">${svgAlertIcon(a.sev)}</div>
+            <div class="alert-body">
+              <div class="alert-title">${a.title}</div>
+              <div class="alert-meta">${a.msg.substring(0,48)}…</div>
+            </div>
+            <div class="alert-time">${a.time}m ago</div>
+          </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">Regions</div></div>
+        <div class="region-grid">
+          ${REGIONS.map(r=>{
+            const cnt=state.instances.filter(i=>i.region===r).length;
+            const run=state.instances.filter(i=>i.region===r&&i.status==='running').length;
+            return `<div class="region-card ${r==='us-east-1'?'active':''}">
+              <div class="region-name">${r}</div>
+              <div class="region-stats">
+                <div class="region-stat"><strong>${cnt}</strong> instances</div>
+                <div class="region-stat"><strong>${run}</strong> running</div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div><div class="panel-title">EC2 Instances</div><div class="panel-subtitle">All regions · sorted by CPU</div></div>
+      <div class="panel-actions">
+        <button class="btn-ghost" onclick="showPage('ec2')">View all →</button>
+      </div>
+    </div>
+    ${renderInstanceTable(state.instances.slice(0,6))}
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PAGE: EC2
+// ═══════════════════════════════════════════════════════════
+function renderEc2(){
+  return `
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">EC2 Instances</div>
+        <div class="panel-subtitle">${state.instances.length} instances · ${state.instances.filter(i=>i.status==='running').length} running</div>
+      </div>
+      <div class="panel-actions">
+        <span class="tag">${svgFilter()} Filter</span>
+        <span class="tag">Export</span>
+      </div>
+    </div>
+    ${renderInstanceTable(state.instances, true)}
+  </div>`;
+}
+
+function renderInstanceTable(instances, full=false){
+  const sorted=[...instances].sort((a,b)=>b.cpu-a.cpu);
+  return `<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>Instance</th>
+      <th>Status</th>
+      <th>Type</th>
+      <th>Region / AZ</th>
+      <th>CPU</th>
+      ${full?'<th>Private IP</th>':''}</tr>
+    </thead>
+    <tbody>
+    ${sorted.map(i=>`
+    <tr onclick="openDrawer('${i.id}')">
+      <td>
+        <div class="resource-name">${i.name}</div>
+        <div class="resource-id">${i.id}</div>
+      </td>
+      <td><span class="status-badge ${i.status}">${statusDot()}${statusLabel(i.status)}</span></td>
+      <td><span class="type-pill">${i.type}</span></td>
+      <td style="font-size:12px;font-family:var(--font-mono);color:var(--text-secondary)">${i.az}</td>
+      <td>
+        <div class="cpu-bar-wrap">
+          <div class="cpu-bar-bg"><div class="cpu-bar-fill ${cpuClass(i.cpu)}" style="width:${i.cpu}%"></div></div>
+          <div class="cpu-val" style="color:${cpuColor(i.cpu)}">${i.cpu}%</div>
+        </div>
+      </td>
+      ${full?`<td style="font-family:var(--font-mono);font-size:12px;color:var(--text-secondary)">${i.privateIp}</td>`:''}
+    </tr>`).join('')}
+    </tbody>
+  </table></div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PAGE: ALERTS
+// ═══════════════════════════════════════════════════════════
+function renderAlerts(){
+  return `
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">All Alerts</div>
+        <div class="panel-subtitle">${state.alerts.filter(a=>a.status==='active').length} active · last 24h</div>
+      </div>
+    </div>
+    <div class="alert-list">
+      ${state.alerts.map(a=>`
+      <div class="alert-item" style="opacity:${a.status==='resolved'?0.55:1}">
+        <div class="alert-sev-icon ${a.sev}">${svgAlertIcon(a.sev)}</div>
+        <div class="alert-body">
+          <div class="alert-title">${a.title}</div>
+          <div class="alert-meta">${a.msg}</div>
+          <div class="alert-meta" style="margin-top:3px">
+            <span class="tag" style="font-size:10.5px">${a.status}</span>
+          </div>
+        </div>
+        <div class="alert-time">${a.time}m ago</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PAGE: RDS
+// ═══════════════════════════════════════════════════════════
+function renderRds(){
+  return `
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">RDS Instances</div>
+    </div>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Instance</th><th>Engine</th><th>Class</th><th>Status</th><th>CPU</th><th>Connections</th><th>Free Storage</th><th>Multi-AZ</th></tr></thead>
+      <tbody>
+      ${state.rdbs.map(d=>`
+      <tr>
+        <td><div class="resource-name">${d.name}</div><div class="resource-id">${d.id}</div></td>
+        <td style="font-size:12px">${d.engine}</td>
+        <td><span class="type-pill">${d.class}</span></td>
+        <td><span class="status-badge ${d.status}">${statusDot()}${statusLabel(d.status)}</span></td>
+        <td><div class="cpu-bar-wrap"><div class="cpu-bar-bg"><div class="cpu-bar-fill ${cpuClass(d.cpu)}" style="width:${d.cpu}%"></div></div><div class="cpu-val">${d.cpu}%</div></div></td>
+        <td style="font-family:var(--font-mono);font-size:12px">${d.conns}</td>
+        <td style="font-size:12px;color:${d.free<5?'var(--red-600)':'var(--text-secondary)'}">${d.free} GB</td>
+        <td style="font-size:12px">${d.multiAz?'<span style="color:var(--emerald-600);font-weight:500">✓ Yes</span>':'<span style="color:var(--text-tertiary)">No</span>'}</td>
+      </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PAGE: LAMBDA
+// ═══════════════════════════════════════════════════════════
+function renderLambda(){
+  return `
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Lambda Functions</div>
+      <div class="panel-subtitle">${state.lambdas.length} functions</div>
+    </div>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Function</th><th>Runtime</th><th>Memory</th><th>Invocations (5m)</th><th>Error Rate</th><th>Avg Duration</th></tr></thead>
+      <tbody>
+      ${state.lambdas.map(f=>`
+      <tr>
+        <td><div class="resource-name">${f.name}</div></td>
+        <td><span class="type-pill">${f.runtime}</span></td>
+        <td style="font-family:var(--font-mono);font-size:12px">${f.mem} MB</td>
+        <td style="font-family:var(--font-mono);font-size:12px">${f.inv.toLocaleString()}</td>
+        <td style="font-family:var(--font-mono);font-size:12px;color:${f.err>5?'var(--red-600)':f.err>2?'var(--amber-600)':'var(--emerald-600)'}">${f.err.toFixed(1)}%</td>
+        <td style="font-family:var(--font-mono);font-size:12px">${f.dur} ms</td>
+      </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>
+  </div>`;
+}
+
+function renderPlaceholder(){
+  return `<div class="panel"><div class="empty-state">${svgServer()}<br><br>Coming soon — use the sidebar to navigate.</div></div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  DRAWER — instance detail
+// ═══════════════════════════════════════════════════════════
+function openDrawer(instanceId){
+  const inst=state.instances.find(i=>i.id===instanceId);
+  if(!inst)return;
+  document.getElementById('drawer-title').textContent=inst.name;
+  const hist=state.history[inst.id]||[];
+  document.getElementById('drawer-body').innerHTML=`
+    <div>
+      <div class="drawer-section-title">Status</div>
+      <span class="status-badge ${inst.status}" style="font-size:13px;padding:5px 12px">
+        ${statusDot()}${statusLabel(inst.status)}
+      </span>
+    </div>
+    <div>
+      <div class="drawer-section-title">CPU Utilization — Last 24 samples</div>
+      <div class="big-chart-wrap">${renderBigChart(hist,inst.cpu)}</div>
+    </div>
+    <div>
+      <div class="drawer-section-title">Configuration</div>
+      <div class="detail-grid">
+        ${detailItem('Instance ID',inst.id)}
+        ${detailItem('Instance Type',inst.type)}
+        ${detailItem('Region',inst.region)}
+        ${detailItem('Availability Zone',inst.az)}
+        ${detailItem('Private IP',inst.privateIp)}
+        ${detailItem('VPC ID',inst.vpcId)}
+      </div>
+    </div>
+    <div>
+      <div class="drawer-section-title">Actions</div>
+      <div style="display:flex;gap:8px">
+        <button class="topbar-btn" onclick="toast('Connecting to instance…','success')">SSH Connect</button>
+        <button class="topbar-btn" onclick="toast('Opening CloudWatch…','success')">CloudWatch</button>
+        <button class="topbar-btn" style="color:var(--red-600)" onclick="toast('Stop request sent','warning')">Stop Instance</button>
+      </div>
+    </div>`;
+  document.getElementById('drawer-overlay').classList.add('open');
+  document.getElementById('drawer').classList.add('open');
+}
+
+function closeDrawer(){
+  document.getElementById('drawer-overlay').classList.remove('open');
+  document.getElementById('drawer').classList.remove('open');
+}
+
+function detailItem(label,value){
+  return `<div class="detail-item"><div class="detail-item-label">${label}</div><div class="detail-item-value">${value}</div></div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  CHARTS (pure SVG)
+// ═══════════════════════════════════════════════════════════
+function renderSparkline(history,current){
+  const vals=history.map(p=>p.v);
+  const max=Math.max(...vals,1);
+  const W=80,H=28;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1))*W},${H-Math.max(1,(v/max)*(H-2))}`).join(' ');
+  const fillPts=`0,${H} ${pts} ${W},${H}`;
+  const col=current>80?'#ef4444':current>60?'#f59e0b':'#10b981';
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block">
+    <defs>
+      <linearGradient id="sg_${current}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${col}" stop-opacity="0.25"/>
+        <stop offset="100%" stop-color="${col}" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <polygon points="${fillPts}" fill="url(#sg_${current})"/>
+    <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function renderBigChart(history,current){
+  const vals=history.map(p=>p.v);
+  const max=Math.max(...vals,100);
+  const W=420,H=110;
+  const col=current>80?'#ef4444':current>60?'#f59e0b':'#10b981';
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1))*W},${H-2-Math.max(1,(v/max)*(H-16))}`).join(' ');
+  const fillPts=`0,${H} ${pts} ${W},${H}`;
+  return `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="display:block">
+    <defs>
+      <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${col}" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="${col}" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <line x1="0" y1="2" x2="${W}" y2="2" stroke="var(--border)" stroke-width="0.5"/>
+    <line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="var(--border)" stroke-width="0.5"/>
+    <polygon points="${fillPts}" fill="url(#bg2)"/>
+    <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════
+function kpi(label,value,color,icon,meta){
+  return `<div class="kpi-card ${color}">
+    <div class="kpi-icon">${icon}</div>
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-value">${value}</div>
+    <div class="kpi-meta">${meta}</div>
+  </div>`;
+}
+
+function statusColor(s){return{running:'#10b981',stopped:'#9ca3af',warning:'#f59e0b',error:'#ef4444'}[s]||'#9ca3af'}
+function statusLabel(s){return{running:'Running',stopped:'Stopped',warning:'Degraded',error:'Error'}[s]||s}
+function statusDot(){return '<div class="status-dot"></div>'}
+function cpuClass(c){return c>80?'high':c>60?'mid':'low'}
+function cpuColor(c){return c>80?'var(--red-600)':c>60?'var(--amber-500)':'var(--emerald-600)'}
+
+function svgServer(){return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 3.5A1.5 1.5 0 013.5 2h9A1.5 1.5 0 0114 3.5v2A1.5 1.5 0 0112.5 7h-9A1.5 1.5 0 012 5.5v-2zm0 5A1.5 1.5 0 013.5 7h9A1.5 1.5 0 0114 8.5v2a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 10.5v-2zM11 5a.5.5 0 100-1 .5.5 0 000 1zm0 5a.5.5 0 100-1 .5.5 0 000 1z"/></svg>`}
+function svgCheck(){return `<svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 14A6 6 0 108 2a6 6 0 000 12zm3.03-7.97a.75.75 0 00-1.06-1.06L7 7.94 5.53 6.47a.75.75 0 00-1.06 1.06l2 2a.75.75 0 001.06 0l3.5-3.5z" clip-rule="evenodd"/></svg>`}
+function svgCpu(){return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M6 2v1H4a2 2 0 00-2 2v2H1v2h1v2a2 2 0 002 2h2v1h2v-1h2v1h2v-1h2a2 2 0 002-2V9h1V7h-1V5a2 2 0 00-2-2h-2V2H8v1H6V2zm2 3h2a1 1 0 011 1v4a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h2z"/></svg>`}
+function svgBell(){return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a.75.75 0 01.75.75v.75a4.5 4.5 0 013.75 4.5v2.25l.75 1.5H2.75l.75-1.5V7A4.5 4.5 0 017.25 2.5V1.75A.75.75 0 018 1zm0 13.5a1.5 1.5 0 001.5-1.5h-3A1.5 1.5 0 008 14.5z"/></svg>`}
+function svgFilter(){return `<svg viewBox="0 0 12 12" fill="currentColor" style="width:11px;height:11px"><path d="M1 2.5h10L7 7v3.5L5 9V7L1 2.5z"/></svg>`}
+function svgExpand(){return `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" style="width:12px;height:12px"><path d="M7.5 1.5H10.5V4.5M1.5 7.5V10.5H4.5M10.5 1.5L6.5 5.5M1.5 10.5L5.5 6.5" stroke-linecap="round"/></svg>`}
+function svgAlertIcon(sev){
+  if(sev==='critical')return `<svg viewBox="0 0 14 14" fill="currentColor"><path d="M7 1L1 13h12L7 1zm0 3v4M7 10v1"/></svg>`;
+  if(sev==='high')return `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5.5"/><path d="M7 4v4M7 9.5v.5" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="0 0 14 14" fill="currentColor"><circle cx="7" cy="7" r="6" opacity="0.15"/><circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 4v3M7 9v1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+}
+
+function bindTableClicks(){} // already using onclick attrs
+
+// ═══════════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════════
+function toast(msg,type='success'){
+  const c=document.getElementById('toast-container');
+  const el=document.createElement('div');
+  el.className=`toast ${type}`;
+  const icons={success:`<svg class="toast-icon" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 14A6 6 0 108 2a6 6 0 000 12zm3.03-7.97a.75.75 0 00-1.06-1.06L7 7.94 5.53 6.47a.75.75 0 00-1.06 1.06l2 2a.75.75 0 001.06 0l3.5-3.5z"/></svg>`,
+    warning:`<svg class="toast-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2L2 14h12L8 2zm0 4v4M8 11v1"/></svg>`,
+    error:`<svg class="toast-icon" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 2a6 6 0 100 12A6 6 0 008 2zm-.75 3.75a.75.75 0 011.5 0v3.5a.75.75 0 01-1.5 0v-3.5zm.75 6a.75.75 0 100-1.5.75.75 0 000 1.5z"/></svg>`};
+  el.innerHTML=`${icons[type]||icons.success} ${msg}`;
+  c.appendChild(el);
+  setTimeout(()=>el.remove(),3800);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  LIVE DATA SIMULATION
+// ═══════════════════════════════════════════════════════════
+function tickData(){
+  // Drift CPU values
+  state.instances=state.instances.map(i=>{
+    if(i.status==='stopped')return i;
+    const drift=(Math.random()-0.48)*6;
+    const newCpu=Math.max(1,Math.min(99,i.cpu+drift));
+    // Update history
+    if(state.history[i.id]){
+      state.history[i.id].push({t:Date.now(),v:Math.round(newCpu)});
+      if(state.history[i.id].length>24)state.history[i.id].shift();
+    }
+    return {...i,cpu:Math.round(newCpu)};
+  });
+
+  // Update alert badge
+  const activeCount=state.alerts.filter(a=>a.status==='active').length;
+  const badge=document.getElementById('alert-badge');
+  if(badge)badge.textContent=activeCount;
+
+  // Re-render current page
+  renderPage(state.currentPage);
+}
+
+function refreshData(){
+  tickData();
+  toast('Data refreshed','success');
+  state.countdown=60;
+}
+
+// Countdown + auto-refresh
+setInterval(()=>{
+  state.countdown=Math.max(0,state.countdown-1);
+  const el=document.getElementById('refresh-countdown');
+  if(el)el.textContent=state.countdown;
+  if(state.countdown===0){
+    tickData();
+    state.countdown=60;
+  }
+},1000);
+
+// ═══════════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════════
+renderPage('dashboard');
+// Show welcome toast after brief delay
+setTimeout(()=>toast('Connected · monitoring 15 instances across 4 regions','success'),800);
+</script>
+</body>
+</html>

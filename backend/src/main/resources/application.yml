@@ -1,0 +1,124 @@
+spring:
+  application:
+    name: aws-infrastructure-monitor
+
+  datasource:
+    url: jdbc:h2:mem:awsmonitor;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        generate_statistics: false
+
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=60s
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+    default-property-inclusion: non_null
+
+# ── AWS ────────────────────────────────────────────────────────────────────
+aws:
+  region: ${AWS_REGION:us-east-1}
+  access-key-id: ${AWS_ACCESS_KEY_ID:}
+  secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
+  # Comma-separated list of regions to monitor
+  regions: ${AWS_REGIONS:us-east-1,us-west-2,eu-west-1}
+
+# ── Monitor ────────────────────────────────────────────────────────────────
+monitor:
+  collection-interval-ms: ${COLLECTION_INTERVAL_MS:60000}
+  initial-delay-ms: ${INITIAL_DELAY_MS:5000}
+  alert-retention-days: 30
+
+# ── Resilience4j ───────────────────────────────────────────────────────────
+resilience4j:
+  circuitbreaker:
+    instances:
+      aws-ec2:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 30s
+        failureRateThreshold: 50
+        slowCallRateThreshold: 80
+        slowCallDurationThreshold: 5s
+      aws-rds:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        waitDurationInOpenState: 30s
+        failureRateThreshold: 50
+  retry:
+    instances:
+      aws-ec2:
+        maxAttempts: 3
+        waitDuration: 500ms
+        exponentialBackoffMultiplier: 2
+        retryExceptions:
+          - software.amazon.awssdk.core.exception.SdkClientException
+
+# ── Actuator ───────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,circuitbreakers
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# ── Logging ────────────────────────────────────────────────────────────────
+logging:
+  level:
+    com.awsmonitor: INFO
+    software.amazon.awssdk: WARN
+    org.springframework.web.socket: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+server:
+  port: ${PORT:8080}
+  compression:
+    enabled: true
+    mime-types: application/json,application/javascript,text/html,text/css
+
+---
+# Production profile — PostgreSQL
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/awsmonitor}
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USER:awsmonitor}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: validate
